@@ -422,3 +422,54 @@ Tests: `python test_nudge_is_an_average.py`.
 
 A question to think about: every hop back multiplies the blame by a weight.
 What happens after 50 hops of × 0.5?
+
+## Day 9: the gradient is the best direction for a small step
+
+Same machine as Day 8: `x 2 --[w1 = 3]--> h 6 --[w2 = 0.5]--> y 3`, target 1,
+loss 4. The blames are **4** for w1 and **24** for w2. Together, (4, 24) is
+the gradient. It is a list, one number per weight, not a sum.
+
+**The race.** Four steps, each exactly 0.1 long (measured with a ruler:
+square the moves, add, take the square root). They differ only in direction.
+
+```
+option        w1 move  w2 move  predicted drop  real drop  loss after
+(a) west       0.100    0           0.40          0.39       3.61
+(b) south      0        0.100       2.40          2.04       1.96
+(c) diagonal   0.071    0.071       1.98          1.70       2.30
+(d) blames     0.016    0.099       2.43          2.05       1.95   ← wins
+```
+
+Predicted drop = 4 × (w1 move) + 24 × (w2 move). Step (d) splits its moves
+4 : 24, like the blames, and wins both columns.
+
+**Why it always wins (for small steps).** One direction is pure waste:
+w1 +24, w2 −4 changes the loss by 4 × 24 − 24 × 4 = 0. Any step is a
+mix of that wasted part and the gradient's direction. The wasted part uses up
+length and buys nothing, so the best step has none of it.
+
+**Small steps only.** Trying every compass direction, the very best one sits
+1.8° from the blames at step 0.1, 0.18° at 0.01, and 0.02° at 0.001. The two
+effects also only add up for tiny moves:
+
+```
+move each   w1 alone  w2 alone  added   both at once
+0.001        0.004     0.024    0.028    0.028   ✓
+1            5         60       65       117     ✗
+```
+
+That is why training takes small steps and measures again. In PyTorch,
+`loss.backward()` fills each weight's `.grad` with its blame, and the
+optimizer steps every weight by `−learning rate × .grad`.
+
+Try it: `python best_direction.py` (instant).
+Tests: `python test_best_direction.py`.
+
+**Day 8's question:** 50 hops of × 0.5 shrink the blame to about 0.000 000
+000 000 001. That is vanishing. The weights stack up along the chain; each
+weight's own input appears only once.
+
+A question to think about: a bypass block sends a copy of its input around
+the layer, `y = w × x + x`. Going back, blame is multiplied by `w + 1`.
+Follow only the bypass roads through 10 such blocks. What is the blame
+multiplied by?

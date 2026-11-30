@@ -473,3 +473,55 @@ A question to think about: a bypass block sends a copy of its input around
 the layer, `y = w × x + x`. Going back, blame is multiplied by `w + 1`.
 Follow only the bypass roads through 10 such blocks. What is the blame
 multiplied by?
+
+## Day 10: a bypass keeps blame loud
+
+**Yesterday's question:** follow only the bypass roads through 10 blocks, and
+the blame is multiplied by 1 × 1 × … × 1 = 1. It cannot fade.
+
+**The idea.** A bypass block hands its input around the layer:
+`out = w × in + in`. Walking back, the blame reaches the plus sign and is
+copied, unchanged, onto both roads. Then the two roads add up:
+
+```
+in ─┬─[× w]─┐                 weight road:  blame × w
+    │      (+)─→ out          bypass road:  blame × 1
+    └─copy──┘                 together:     blame × (1 + w)
+```
+
+Why add? Nudge `in` from 2 to 2.1 with w = 0.5. The weight road moves 0.05
+and the bypass moves 0.1, so `out` moves 0.15. One nudge moves both roads.
+
+**Ten blocks, x = 2, target 1.** Here is the blame that reaches the first block:
+
+```
+machine                      per block   after 10   first block hears
+A  no bypass,  w = 0.5        × 0.5       × 0.001    −0.002   (whisper)
+B  bypass,     w = 0.5        × 1.5       × 58       13,186   (scream)
+C  bypass,     w = 0          × 1         × 1        2        (clear)
+```
+
+So a bypass alone is not enough. B explodes. The block should start as a
+plain copy, with a small w. PyTorch's ResNet does this with
+`resnet50(zero_init_residual=True)`.
+
+**The race.** Teach A and C to turn 2 into 1, with learning rate 0.01, over
+100 rounds:
+
+```
+round     A (no bypass)    C (bypass, w 0)
+    0         0.0020           2.0000
+   10         0.0020           1.0179
+   50         0.0021           1.0000
+  100         0.0023           1.0000
+```
+
+A bigger learning rate doesn't rescue A. At 0.1 it crawls for 50 rounds,
+then rushes to 1.17. At 0.5 it blows up.
+
+**The trade-off.** A deep plain chain needs a learning rate that is "just
+right," and it is still slow. Bypasses cost one addition per block and make
+deep networks easy to train. That is why ResNets and transformers use them.
+
+Try it: `python bypass_keeps_blame.py` (instant).
+Tests: `python test_bypass_keeps_blame.py`.

@@ -525,3 +525,50 @@ deep networks easy to train. That is why ResNets and transformers use them.
 
 Try it: `python bypass_keeps_blame.py` (instant).
 Tests: `python test_bypass_keeps_blame.py`.
+
+## Day 11: fewer weights does not mean less memory
+
+MobileNetV2 has fewer weights than a plain ResNet block, yet it needs a
+bigger "table" of pages while it works.
+
+A block has two kinds of memory:
+
+```
+weights      = the recipe book. Learned once, kept forever.
+activations  = the pages on the table while the block works.
+               Made fresh for every picture.
+```
+
+**How we got here.** A normal 3x3 layer is costly because every filter
+looks at every page: 16 pages in, 16 out = 16 × 16 × 9 = 2,304 weights.
+
+```
+ResNet       16 → 4 → 4 → 16      squeeze, so the 3x3 works on few pages
+ResNeXt      split the 3x3 into teams of pages (groups)
+depthwise    teams of 1 page: 16 pages cost only 16 × 9 = 144
+MobileNetV2  16 → 96 → 96 → 16    depthwise is so cheap that we can
+                                  afford 6 times more pages in the middle
+```
+
+**The measurement.** Both blocks take 16 pages in and give 16 out, on an
+8x8 picture. PyTorch hooks record the size of every layer's output.
+
+```
+block         pages at each step       weights   biggest table
+Plain         16 → 16 → 16               4,608        1,024
+MobileNetV2   16 → 96 → 96 → 16          3,936        6,144
+```
+
+1.17 times fewer weights, but a 6 times bigger table. The widen dial shows
+why: the table grows with the middle (16 × widen pages).
+
+The lecture's full networks show the same thing. MobileNetV2 (0.75 width)
+has 4.6 times fewer weights than ResNet-18 at the same accuracy. Its
+biggest table is 80% larger.
+
+**The trade-off.** Fewer weights means a smaller file and less work. But a
+phone must also fit the biggest table in memory, and a wide middle makes
+that table large.
+
+Try it: `python weights_vs_table.py` (instant).
+Tests: `python test_weights_vs_table.py`.
